@@ -100,6 +100,23 @@ func WithProgress(progress string) PublishOption {
 	return WithHeader("X-Progress", progress)
 }
 
+// WithLive makes this a live notification, which stays pinned until it is updated without this option, or
+// until the given duration ("2h") has passed. Use "yes" for the default of 30 minutes.
+func WithLive(live string) PublishOption {
+	return WithHeader("X-Live", live)
+}
+
+// WithCountdown shows a countdown to the given duration ("45m") or time ("5pm"). This makes it a live
+// notification, unless turned off using WithLive("no").
+func WithCountdown(countdown string) PublishOption {
+	return WithHeader("X-Countdown", countdown)
+}
+
+// WithStatus sets a very short text that sums up a live notification, e.g. "Armed"
+func WithStatus(status string) PublishOption {
+	return WithHeader("X-Status", status)
+}
+
 // WithEmail instructs the server to also send the message to the given e-mail address
 func WithEmail(email string) PublishOption {
 	return WithHeader("X-Email", email)

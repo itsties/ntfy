@@ -91,6 +91,15 @@ func MessageData(m *model.Message) (map[string]string, error) {
 		}
 		data["progress"] = string(progress)
 	}
+	if m.LiveUntil > 0 {
+		data["live_until"] = fmt.Sprintf("%d", m.LiveUntil)
+	}
+	if m.Countdown > 0 {
+		data["countdown"] = fmt.Sprintf("%d", m.Countdown)
+	}
+	if m.Status != "" {
+		data["status"] = m.Status
+	}
 	if m.PollID != "" {
 		data["poll_id"] = m.PollID
 	}

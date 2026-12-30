@@ -44,7 +44,10 @@ type Message struct {
 	Icon        string      `json:"icon,omitempty"`
 	Actions     []*Action   `json:"actions,omitempty"`
 	Attachment  *Attachment `json:"attachment,omitempty"`
-	Progress    *Progress   `json:"progress,omitempty"` // Progress of an ongoing task, nil if not set
+	Progress    *Progress   `json:"progress,omitempty"`   // Progress of an ongoing task, nil if not set
+	LiveUntil   int64       `json:"live_until,omitempty"` // Unix time in seconds until which this is a live notification, 0 if not live
+	Countdown   int64       `json:"countdown,omitempty"`  // Unix time in seconds that clients count down to, 0 if not set
+	Status      string      `json:"status,omitempty"`     // Very short text that sums up a live notification, e.g. "Armed"
 	PollID      string      `json:"poll_id,omitempty"`
 	ContentType string      `json:"content_type,omitempty"` // text/plain by default (if empty), or text/markdown
 	Encoding    string      `json:"encoding,omitempty"`     // Empty for raw UTF-8, or "base64" for encoded bytes

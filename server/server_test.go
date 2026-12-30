@@ -6745,3 +6745,76 @@ func configureTestTerms(conf *Config, deadline time.Duration) {
 	conf.TermsAcceptDeadline = time.Now().Add(deadline)
 	conf.TermsDeadlineSpread = 0
 }
+
+func TestServer_PublishLive(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+
+		response := request(t, s, "PUT", "/mytopic/washer", "Rinsing", map[string]string{
+			"Live": "30m", "Countdown": "45m", "Status": "40 °C",
+		})
+		require.Equal(t, 200, response.Code)
+		m := toMessage(t, response.Body.String())
+		require.Equal(t, m.Time+(45+30)*60, m.LiveUntil) // The countdown overrides it
+		require.Equal(t, m.Time+45*60, m.Countdown)
+		require.Equal(t, "40 °C", m.Status)
+
+		// A countdown is live by itself, unless turned off
+		m = toMessage(t, request(t, s, "PUT", "/mytopic", "countdown", map[string]string{"Countdown": "45m"}).Body.String())
+		require.Equal(t, m.Time+(45+30)*60, m.LiveUntil)
+		m = toMessage(t, request(t, s, "PUT", "/mytopic", "not live", map[string]string{"Countdown": "45m", "Live": "no"}).Body.String())
+		require.Equal(t, m.Time+45*60, m.Countdown)
+		require.Zero(t, m.LiveUntil)
+
+		// Durations of delayed messages count from the delivery time
+		m = toMessage(t, request(t, s, "PUT", "/mytopic", "later", map[string]string{
+			"Delay": "1h", "Live": "30m", "Countdown": "45m",
+		}).Body.String())
+		require.Equal(t, m.Time+(45+30)*60, m.LiveUntil)
+		require.Equal(t, m.Time+45*60, m.Countdown)
+		require.Greater(t, m.Time, time.Now().Unix()+3000)
+
+		// Not set if not passed, or turned off
+		for _, live := range []string{"", "no"} {
+			response = request(t, s, "PUT", "/mytopic", "not live", map[string]string{"Live": live})
+			require.Equal(t, 200, response.Code)
+			require.NotContains(t, response.Body.String(), "live_until")
+			require.NotContains(t, response.Body.String(), "countdown")
+			require.NotContains(t, response.Body.String(), `"status"`)
+		}
+
+		// Cached
+		messages := toMessages(t, request(t, s, "GET", "/mytopic/json?poll=1", "", nil).Body.String())
+		require.Equal(t, messages[0].Time+(45+30)*60, messages[0].LiveUntil)
+		require.Equal(t, "40 °C", messages[0].Status)
+
+		// Invalid
+		for _, tc := range []struct {
+			header, value string
+			code          int
+		}{{"Live", "25h", 40075}, {"Live", "forever", 40075}, {"Countdown", "yes", 40076}, {"Countdown", "8 days", 40076}, {"Status", strings.Repeat("x", 33), 40077}} {
+			response = request(t, s, "PUT", "/mytopic", "test", map[string]string{tc.header: tc.value})
+			require.Equal(t, 400, response.Code)
+			require.Equal(t, tc.code, toHTTPError(t, response.Body.String()).Code)
+		}
+	})
+}
+
+func TestServer_PublishAsJSON_Live(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+		m := toMessage(t, request(t, s, "PUT", "/", `{"topic":"mytopic","live":true,"countdown":"45m","status":"Armed"}`, nil).Body.String())
+		require.Equal(t, m.Time+(45+30)*60, m.LiveUntil) // 30 minutes after the countdown
+		require.Equal(t, m.Time+45*60, m.Countdown)
+		require.Equal(t, "Armed", m.Status)
+		m = toMessage(t, request(t, s, "PUT", "/", fmt.Sprintf(`{"topic":"mytopic","live":"30m","countdown":%d}`, time.Now().Unix()+600), nil).Body.String())
+		require.InDelta(t, m.Time+600+30*60, m.LiveUntil, 2)
+		require.InDelta(t, m.Time+600, m.Countdown, 2)
+		m = toMessage(t, request(t, s, "PUT", "/", `{"topic":"mytopic","live":"2h"}`, nil).Body.String())
+		require.Equal(t, m.Time+2*3600, m.LiveUntil)
+		m = toMessage(t, request(t, s, "PUT", "/", `{"topic":"mytopic","live":true}`, nil).Body.String())
+		require.Equal(t, m.Time+30*60, m.LiveUntil)
+		m = toMessage(t, request(t, s, "PUT", "/", `{"topic":"mytopic","live":false}`, nil).Body.String())
+		require.Zero(t, m.LiveUntil)
+	})
+}

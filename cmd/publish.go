@@ -36,6 +36,9 @@ var flagsPublish = append(
 	&cli.StringFlag{Name: "filename", Aliases: []string{"name", "n"}, EnvVars: []string{"NTFY_FILENAME"}, Usage: "filename for the attachment"},
 	&cli.StringFlag{Name: "sequence-id", Aliases: []string{"sequence_id", "sid", "S"}, EnvVars: []string{"NTFY_SEQUENCE_ID"}, Usage: "sequence ID for updating notifications"},
 	&cli.StringFlag{Name: "progress", EnvVars: []string{"NTFY_PROGRESS"}, Usage: "progress of an ongoing task: percentage (45), step (2/4), or 'indeterminate'"},
+	&cli.StringFlag{Name: "live", EnvVars: []string{"NTFY_LIVE"}, Usage: "pin as a live notification, expecting the next update within 30 minutes ('yes'), or the given time (24h max)"},
+	&cli.StringFlag{Name: "countdown", EnvVars: []string{"NTFY_COUNTDOWN"}, Usage: "show a countdown to a duration (45m) or time (5pm), as a live notification"},
+	&cli.StringFlag{Name: "status", EnvVars: []string{"NTFY_STATUS"}, Usage: "very short text that sums up a live notification, e.g. 'Armed'"},
 	&cli.StringFlag{Name: "file", Aliases: []string{"f"}, EnvVars: []string{"NTFY_FILE"}, Usage: "file to upload as an attachment"},
 	&cli.StringFlag{Name: "email", Aliases: []string{"mail", "e"}, EnvVars: []string{"NTFY_EMAIL"}, Usage: "also send to e-mail address"},
 	&cli.StringFlag{Name: "user", Aliases: []string{"u"}, EnvVars: []string{"NTFY_USER"}, Usage: "username[:password] used to auth against the server"},
@@ -107,6 +110,9 @@ func execPublish(c *cli.Context) error {
 	filename := c.String("filename")
 	sequenceID := c.String("sequence-id")
 	progress := c.String("progress")
+	live := c.String("live")
+	countdown := c.String("countdown")
+	status := c.String("status")
 	file := c.String("file")
 	email := c.String("email")
 	user := c.String("user")
@@ -165,6 +171,15 @@ func execPublish(c *cli.Context) error {
 	}
 	if progress != "" {
 		options = append(options, client.WithProgress(progress))
+	}
+	if live != "" {
+		options = append(options, client.WithLive(live))
+	}
+	if countdown != "" {
+		options = append(options, client.WithCountdown(countdown))
+	}
+	if status != "" {
+		options = append(options, client.WithStatus(status))
 	}
 	if email != "" {
 		options = append(options, client.WithEmail(email))

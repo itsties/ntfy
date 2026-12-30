@@ -95,6 +95,9 @@ const (
 	// (16 of ~3M messages exceed 1 KB), tags p999 is 244 (197 exceed 512).
 	messageTitleSizeLimit = 1024
 	messageTagsSizeLimit  = 512
+
+	// messageStatusLengthLimit caps the status of live notifications, which has to fit in the status bar
+	messageStatusLengthLimit = 32
 )
 
 // Defines all per-visitor limits

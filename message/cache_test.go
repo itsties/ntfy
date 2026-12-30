@@ -1373,3 +1373,17 @@ func TestStore_Progress(t *testing.T) {
 		require.Equal(t, &model.Progress{Indeterminate: true}, messages[2].Progress)
 	})
 }
+
+func TestStore_Live(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, s *message.Cache) {
+		m := model.NewDefaultMessage("mytopic", "rinsing")
+		m.LiveUntil, m.Countdown, m.Status = 2000000000, 1900000000, "40 °C"
+		require.Nil(t, s.AddMessage(m))
+		messages, err := s.Messages("mytopic", model.SinceAllMessages, false)
+		require.Nil(t, err)
+		require.Len(t, messages, 1)
+		require.Equal(t, int64(2000000000), messages[0].LiveUntil)
+		require.Equal(t, int64(1900000000), messages[0].Countdown)
+		require.Equal(t, "40 °C", messages[0].Status)
+	})
+}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"heckel.io/ntfy/v2/cluster"
@@ -30,26 +31,43 @@ type publishMessage struct {
 	Firebase   string         `json:"firebase"` // use string as it defaults to true (or use &bool instead)
 	Delay      string         `json:"delay"`
 	Timezone   string         `json:"timezone"`
-	Progress   progressParam  `json:"progress"`
+	Progress   scalarParam    `json:"progress"`
+	Live       liveParam      `json:"live"`
+	Countdown  scalarParam    `json:"countdown"` // Duration or time as a string, or a Unix timestamp as a number
+	Status     string         `json:"status"`
 }
 
-// progressParam is the progress when publishing as JSON, either a string ("45%", "2/4", "indeterminate"),
-// or a number (45). It is validated along with the X-Progress header, see model.ParseProgress.
-type progressParam string
+// scalarParam is a parameter that may be a string or a number when publishing as JSON, e.g. a progress of "2/4"
+// or 45. It is validated along with the corresponding header.
+type scalarParam string
 
 // UnmarshalJSON accepts a JSON string or number
-func (p *progressParam) UnmarshalJSON(b []byte) error {
+func (p *scalarParam) UnmarshalJSON(b []byte) error {
 	var s string
 	if err := json.Unmarshal(b, &s); err == nil {
-		*p = progressParam(s)
+		*p = scalarParam(s)
 		return nil
 	}
 	var n json.Number
 	if err := json.Unmarshal(b, &n); err != nil {
 		return err
 	}
-	*p = progressParam(n.String())
+	*p = scalarParam(n.String())
 	return nil
+}
+
+// liveParam is the live duration when publishing as JSON, either a bool, or anything that the X-Live
+// header takes, see model.ParseLive
+type liveParam string
+
+// UnmarshalJSON accepts a JSON bool, string or number
+func (p *liveParam) UnmarshalJSON(b []byte) error {
+	var live bool
+	if err := json.Unmarshal(b, &live); err == nil {
+		*p = liveParam(fmt.Sprintf("%t", live))
+		return nil
+	}
+	return (*scalarParam)(p).UnmarshalJSON(b)
 }
 
 // dispatchOpts selects which delivery targets fire for a published message, beyond delivery

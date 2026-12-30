@@ -371,6 +371,9 @@ format of the message. It's very straight forward:
 | `actions`     | -        | *JSON array*                                                                    | *see [actions buttons](../publish.md#action-buttons)* | [Action buttons](../publish.md#action-buttons) that can be displayed in the notification                                             |
 | `attachment`  | -        | *JSON object*                                                                   | *see below*                                           | Details about an attachment (name, URL, size, ...)                                                                                   |
 | `progress`    | -        | *JSON object*                                                                   | *see below*                                           | [Progress](../publish.md#progress-notifications) of an ongoing task                                                                  |
+| `live_until`  | -        | *number*                                                                        | `1767103200`                                          | Unix time until which this is a [live notification](../publish.md#live-notifications), unless updated |
+| `countdown`   | -        | *number*                                                                        | `1767103200`                                          | Unix time that the [countdown](../publish.md#live-notifications) runs to |
+| `status`      | -        | *string*                                                                        | `Armed`                                               | [Very short text](../publish.md#live-notifications) that sums up the notification |
 
 **Attachment** (part of the message, see [attachments](../publish.md#attachments) for details):
 

@@ -26,7 +26,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { copyToClipboard, formatBytes, formatDateTime, maybeActionErrors, openUrl, shortUrl, topicUrl, unmatchedTags } from "../app/utils";
 import { ACTION_BROADCAST, ACTION_COPY, ACTION_HTTP, ACTION_VIEW } from "../app/actions";
-import { formatMessage, formatTitle, isImage, progressInfo } from "../app/notificationUtils";
+import { countdownText, formatMessage, formatTitle, isImage, progressInfo } from "../app/notificationUtils";
 import { LightboxBackdrop, Paragraph, VerticallyCenteredContainer } from "./styles";
 import subscriptionManager from "../app/SubscriptionManager";
 import notifier from "../app/Notifier";
@@ -257,6 +257,39 @@ const NotificationProgress = (props) => {
   );
 };
 
+const NotificationStatus = (props) => {
+  const { t } = useTranslation();
+  const { notification } = props;
+  const [now, setNow] = useState(() => Date.now());
+  const countdown = countdownText(notification, now);
+  const running = countdown !== null;
+  useEffect(() => {
+    if (!running) {
+      return undefined;
+    }
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [running]);
+  if (!running && !notification.status) {
+    return null;
+  }
+  return (
+    <Stack direction="row" spacing={1.5} sx={{ marginTop: 0.5 }}>
+      {notification.status && <Typography sx={{ fontWeight: 500 }}>{notification.status}</Typography>}
+      {running && (
+        <Typography
+          role="timer"
+          aria-label={t("notifications_countdown")}
+          color="text.secondary"
+          sx={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {countdown}
+        </Typography>
+      )}
+    </Stack>
+  );
+};
+
 const NotificationItem = (props) => {
   const { t } = useTranslation();
   const { dateFormat, timeFormat } = usePrefCache();
@@ -333,6 +366,7 @@ const NotificationItem = (props) => {
           <NotificationBody notification={notification} />
           {maybeActionErrors(notification)}
         </Typography>
+        <NotificationStatus notification={notification} />
         <NotificationProgress notification={notification} />
         {attachment && <Attachment attachment={attachment} />}
         {tags && (

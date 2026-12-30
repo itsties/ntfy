@@ -416,3 +416,19 @@ func TestMessageData_Progress(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, `{"value":2,"max":4}`, data["progress"])
 }
+
+func TestMessageData_Live(t *testing.T) {
+	m := model.NewDefaultMessage("mytopic", "hi")
+	data, err := MessageData(m)
+	require.Nil(t, err)
+	require.NotContains(t, data, "live_until")
+	require.NotContains(t, data, "countdown")
+	require.NotContains(t, data, "status")
+
+	m.LiveUntil, m.Countdown, m.Status = 2000000000, 1900000000, "Armed"
+	data, err = MessageData(m)
+	require.Nil(t, err)
+	require.Equal(t, "2000000000", data["live_until"])
+	require.Equal(t, "1900000000", data["countdown"])
+	require.Equal(t, "Armed", data["status"])
+}

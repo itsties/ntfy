@@ -81,6 +81,18 @@ export const progressInfo = (message) => {
 };
 
 /**
+ * Formats the remaining time of a message's countdown, e.g. "44:12" or "1:05:00"; null if there is none, or it is over
+ */
+export const countdownText = (message, nowMillis) => {
+  const seconds = Math.ceil((message.countdown ?? 0) - nowMillis / 1000);
+  if (seconds <= 0) return null;
+  const pad = (n) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}` : `${minutes}:${pad(seconds % 60)}`;
+};
+
+/**
  * Computes a unique notification tag scoped by baseUrl, topic, and sequence ID.
  * This ensures notifications from different topics with the same sequence ID don't collide.
  */

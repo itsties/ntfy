@@ -38,7 +38,7 @@ const (
 
 	// insertMessageColumns is the number of values insertMessageArgs returns per message, which is
 	// the number of columns in each backend's INSERT statement
-	insertMessageColumns = 25
+	insertMessageColumns = 28
 )
 
 const (
@@ -236,6 +236,9 @@ func insertMessageArgs(m *model.Message) ([]any, error) {
 		m.Encoding,
 		published,
 		progressStr,
+		m.LiveUntil,
+		m.Countdown,
+		util.SanitizeUTF8(m.Status),
 	}, nil
 }
 
@@ -709,9 +712,9 @@ func readMessages(rows *sql.Rows) ([]*model.Message, error) {
 
 // readMessage reads one message row; extra receives the columns selected after the message columns
 func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
-	var timestamp, expires, attachmentSize, attachmentExpires int64
+	var timestamp, expires, attachmentSize, attachmentExpires, liveUntil, countdown int64
 	var priority int
-	var id, sequenceID, event, topic, msg, title, tagsStr, click, icon, actionsStr, attachmentName, attachmentType, attachmentURL, sender, user, contentType, encoding, progressStr string
+	var id, sequenceID, event, topic, msg, title, tagsStr, click, icon, actionsStr, attachmentName, attachmentType, attachmentURL, sender, user, contentType, encoding, progressStr, status string
 	dest := []any{
 		&id,
 		&sequenceID,
@@ -736,6 +739,9 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		&contentType,
 		&encoding,
 		&progressStr,
+		&liveUntil,
+		&countdown,
+		&status,
 	}
 	if err := rows.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
@@ -786,6 +792,9 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		Actions:     actions,
 		Attachment:  att,
 		Progress:    progress,
+		LiveUntil:   liveUntil,
+		Countdown:   countdown,
+		Status:      status,
 		Sender:      senderIP,
 		User:        user,
 		ContentType: contentType,

@@ -9,6 +9,7 @@ import {
   messageWithSequenceId,
   icon,
   validMessageIcon,
+  countdownText,
   progressInfo,
 } from "./notificationUtils";
 
@@ -195,5 +196,17 @@ describe("progressInfo", () => {
     [{ value: 0, max: 0 }, null],
   ])("%j -> %j", (progress, expected) => {
     expect(progressInfo({ id: "a", progress })).toEqual(expected);
+  });
+});
+
+describe("countdownText", () => {
+  it("formats the remaining time", () => {
+    expect(countdownText({ countdown: 1000 + 45 * 60 }, 1000000)).toBe("45:00");
+    expect(countdownText({ countdown: 1000 + 3905 }, 1000000)).toBe("1:05:05");
+    expect(countdownText({ countdown: 1009 }, 1000500)).toBe("0:09");
+  });
+  it("is null if there is no countdown, or it is over", () => {
+    expect(countdownText({}, 1000000)).toBeNull();
+    expect(countdownText({ countdown: 1000 }, 1000000)).toBeNull();
   });
 });

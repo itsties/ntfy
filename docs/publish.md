@@ -3745,6 +3745,9 @@ all the supported fields:
 | `call`        | -        | *phone number or 'yes'*          | `+1222334444` or `yes`                    | Phone number to use for [voice call](#phone-calls)                                        |
 | `sequence_id` | -        | *string*                         | `my-sequence-123`                         | Sequence ID for [updating/deleting notifications](#updating-deleting-notifications)   |
 | `progress`    | -        | *string or int*                  | `45`, `2/4` or `indeterminate`            | [Progress](#progress-notifications) of an ongoing task                                    |
+| `live`        | -        | *bool or string*                 | `true` or `30m`                           | Makes this a [live notification](#live-notifications)                                     |
+| `countdown`   | -        | *string or int*                  | `45m`, `5pm`                              | [Countdown](#live-notifications) to a duration or time                                    |
+| `status`      | -        | *string*                         | `Armed`                                   | [Very short text](#live-notifications) for the status bar                                 |
 
 ## Webhooks (publish via GET) 
 _Supported on:_ :material-android: :material-apple: :material-firefox:
@@ -4235,6 +4238,53 @@ Clients that do not support progress show the notification without it, so be sur
 !!! info
     Every update is a regular message, and counts towards your [message limits](#limitations). Publish an update every
     few percent or every few seconds, not for every single change.
+
+### Live notifications
+_Supported on:_ :material-android:
+
+A live notification stays at the top of the notification drawer while something is going on. On Android 16 and above, it is
+also shown on the lock screen, and as a small chip in the status bar. Use it for things that you want to keep an eye on for
+a while, such as a running job, a washing machine or an alarm system. Publish updates with the same 
+[sequence ID](#updating-notifications).
+
+| Header        | Example               | Description                                                                                                       |
+|---------------|-----------------------|-------------------------------------------------------------------------------------------------------------------|
+| `X-Live`      | `yes`, `30m`          | Makes the notification live, and sets the time within which the next update is expected: 30 minutes for `yes`, or up to `24h`. If there is no update by then, the notification is removed. |
+| `X-Countdown` | `45m`, `5pm`          | Shows a countdown to a duration or time (max. 7 days), which runs on the device. Makes the notification live, too.       |
+| `X-Status`    | `Armed`, `21.5°`      | Very short text for the status bar chip (max. 32 characters, but only about 7 fit)                                |
+
+All of them can be combined with each other, and with a [progress](#progress-notifications). The status bar chip shows the
+status if there is one, otherwise the countdown, or the progress. A notification with a countdown is
+always live, unless you turn that off with `X-Live: no`. `X-Status` also works in regular notifications.
+
+Every update starts the time anew. A countdown overrides the time in `X-Live`: the
+notification then stays until 30 minutes after the countdown ends. For things that rarely change, such as the state of an alarm system, use a longer time, e.g. `24h`.
+
+To end a live notification, publish an update without `X-Live` and `X-Countdown` (or with a completed progress). It turns into a regular 
+notification. If you swipe a live notification away, it stays away until it ends.
+
+=== "Command line (curl)"
+    ```
+    # Progress; removed if there is no update for 30 minutes
+    curl -H "Live: 30m" -H "Progress: 45" -d "Transcoding" ntfy.sh/mytopic/job-123
+    curl -d "Transcoding complete" ntfy.sh/mytopic/job-123
+
+    # Countdown
+    curl -H "Countdown: 45m" -d "Rinsing" ntfy.sh/mytopic/washer
+
+    # Status
+    curl -H "Live: 24h" -H "Status: Armed" -d "All doors are closed" ntfy.sh/mytopic/alarm
+    ```
+
+=== "ntfy CLI"
+    ```
+    ntfy publish --sequence-id=job-123 --live=30m --progress=45 mytopic "Transcoding"
+    ntfy publish --sequence-id=washer --countdown=45m mytopic "Rinsing"
+    ntfy publish --sequence-id=alarm --live=24h --status=Armed mytopic "All doors are closed"
+    ```
+
+!!! info
+    Notifications with an image attachment, and those with min priority, are pinned but not shown in the status bar.
 
 ### Clearing notifications
 Clearing a notification means **marking it as read and dismissing it from the notification drawer**. 
@@ -5073,6 +5123,9 @@ table in their canonical form.
 | `X-Title`       | `Title`, `t`                               | [Message title](#message-title)                                                               |
 | `X-Sequence-ID` | `Sequence-ID`, `SID`                       | [Sequence ID](#updating-deleting-notifications) for updating/clearing/deleting notifications  |
 | `X-Progress`    | `Progress`                                 | [Progress](#progress-notifications) of an ongoing task (`45`, `2/4`, or `indeterminate`)      |
+| `X-Live`        | `Live`                                     | Makes this a [live notification](#live-notifications) (`yes`, or a duration)                  |
+| `X-Countdown`   | `Countdown`                                | [Countdown](#live-notifications) to a duration or time                                        |
+| `X-Status`      | `Status`                                   | [Very short text](#live-notifications) for the status bar                                     |
 | `X-Priority`    | `Priority`, `prio`, `p`                    | [Message priority](#message-priority)                                                         |
 | `X-Tags`        | `Tags`, `Tag`, `ta`                        | [Tags and emojis](#tags-emojis)                                                               |
 | `X-Delay`       | `Delay`, `X-At`, `At`, `X-In`, `In`        | Timestamp or duration for [delayed delivery](#scheduled-delivery)                             |

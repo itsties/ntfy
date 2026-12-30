@@ -1516,7 +1516,16 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 	if tagsSize > messageTagsSizeLimit {
 		return false, false, "", "", "", false, "", errHTTPBadRequestTagsTooLarge
 	}
+	now := time.Now()
 	delayStr := readParam(r, "x-delay", "delay", "x-at", "at", "x-in", "in")
+	liveStr, countdownStr := readParam(r, "x-live", "live"), readParam(r, "x-countdown", "countdown")
+	if timezone := readParam(r, "x-timezone", "timezone"); timezone != "" && (delayStr != "" || liveStr != "" || countdownStr != "") {
+		location, err := time.LoadLocation(timezone)
+		if err != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestTimezoneInvalid
+		}
+		now = now.In(location)
+	}
 	if delayStr != "" {
 		if !cache {
 			return false, false, "", "", "", false, "", errHTTPBadRequestDelayNoCache
@@ -1526,14 +1535,6 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 		}
 		if call != "" {
 			return false, false, "", "", "", false, "", errHTTPBadRequestDelayNoCall // we cannot store the phone number (yet)
-		}
-		now := time.Now()
-		if timezone := readParam(r, "x-timezone", "timezone"); timezone != "" {
-			location, err := time.LoadLocation(timezone)
-			if err != nil {
-				return false, false, "", "", "", false, "", errHTTPBadRequestTimezoneInvalid
-			}
-			now = now.In(location)
 		}
 		delay, err := util.ParseFutureTime(delayStr, now)
 		if err != nil {
@@ -1557,6 +1558,26 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 		if e != nil {
 			return false, false, "", "", "", false, "", errHTTPBadRequestProgressInvalid
 		}
+	}
+	messageTime := time.Unix(m.Time, 0).In(now.Location()) // Durations count from when a delayed message is sent
+	if countdownStr != "" {
+		m.Countdown, e = model.ParseCountdown(countdownStr, messageTime)
+		if e != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestCountdownInvalid
+		}
+		if liveStr == "" {
+			liveStr = "yes" // A countdown is live, unless turned off with "Live: no"
+		}
+	}
+	if liveStr != "" {
+		m.LiveUntil, e = model.ParseLive(liveStr, messageTime, m.Countdown)
+		if e != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestLiveInvalid
+		}
+	}
+	m.Status = strings.TrimSpace(readParam(r, "x-status", "status"))
+	if utf8.RuneCountInString(m.Status) > messageStatusLengthLimit {
+		return false, false, "", "", "", false, "", errHTTPBadRequestStatusTooLong
 	}
 	contentType, markdown := readParam(r, "content-type", "content_type"), readBoolParam(r, false, "x-markdown", "markdown", "md")
 	if markdown || isMarkdownContentType(contentType) {
@@ -2496,6 +2517,15 @@ func (s *Server) transformBodyJSON(next handleFunc) handleFunc {
 		}
 		if m.Progress != "" {
 			r.Header.Set("X-Progress", string(m.Progress))
+		}
+		if m.Live != "" {
+			r.Header.Set("X-Live", string(m.Live))
+		}
+		if m.Countdown != "" {
+			r.Header.Set("X-Countdown", string(m.Countdown))
+		}
+		if m.Status != "" {
+			r.Header.Set("X-Status", m.Status)
 		}
 		return next(w, r, v)
 	}
