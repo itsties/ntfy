@@ -424,11 +424,14 @@ func TestMessageData_Live(t *testing.T) {
 	require.NotContains(t, data, "live_until")
 	require.NotContains(t, data, "countdown")
 	require.NotContains(t, data, "status")
+	require.NotContains(t, data, "metrics")
 
 	m.LiveUntil, m.Countdown, m.Status = 2000000000, 1900000000, "Armed"
+	m.Metrics = []*model.Metric{{Label: "Temp", Value: "40", Unit: "°C"}}
 	data, err = MessageData(m)
 	require.Nil(t, err)
 	require.Equal(t, "2000000000", data["live_until"])
 	require.Equal(t, "1900000000", data["countdown"])
 	require.Equal(t, "Armed", data["status"])
+	require.Equal(t, `[{"label":"Temp","value":"40","unit":"°C"}]`, data["metrics"])
 }

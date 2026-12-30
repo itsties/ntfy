@@ -195,6 +195,7 @@ var (
 	errHTTPBadRequestLiveInvalid                     = &errHTTP{40075, http.StatusBadRequest, "invalid request: live must be 'yes', 'no', or a duration or time within 24 hours", "https://ntfy.sh/docs/publish/#live-notifications", nil, nil}
 	errHTTPBadRequestCountdownInvalid                = &errHTTP{40076, http.StatusBadRequest, "invalid request: countdown must be a duration or time within 7 days", "https://ntfy.sh/docs/publish/#live-notifications", nil, nil}
 	errHTTPBadRequestStatusTooLong                   = &errHTTP{40077, http.StatusBadRequest, "invalid request: status must be 32 characters or less", "https://ntfy.sh/docs/publish/#live-notifications", nil, nil}
+	errHTTPBadRequestMetricsInvalid                  = &errHTTP{40078, http.StatusBadRequest, "invalid request: metrics invalid", "https://ntfy.sh/docs/publish/#metrics", nil, nil}
 	errHTTPBadRequestDeviceTooManyTopics             = &errHTTP{40070, http.StatusBadRequest, "invalid request: too many topics for device", "", nil, nil}
 	errHTTPBadRequestDeviceInvalid                   = &errHTTP{40072, http.StatusBadRequest, "invalid request: device registration invalid", "", nil, nil}
 	errHTTPBadRequestTermsNotAccepted                = &errHTTP{40073, http.StatusBadRequest, "invalid request: terms of service must be accepted to sign up", "", nil, nil}

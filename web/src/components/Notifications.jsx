@@ -290,11 +290,33 @@ const NotificationStatus = (props) => {
   );
 };
 
+const NotificationMetrics = (props) => {
+  const { metrics } = props.notification;
+  if (!metrics || metrics.length === 0) {
+    return null;
+  }
+  return (
+    <Stack component="dl" direction="row" spacing={3} useFlexGap sx={{ flexWrap: "wrap", marginTop: 1, marginBottom: 0.5 }}>
+      {metrics.map((metric) => (
+        <Box key={`${metric.label}/${metric.value}`}>
+          <Typography component="dt" sx={{ fontSize: 14 }} color="text.secondary">
+            {metric.label}
+          </Typography>
+          <Typography component="dd" sx={{ margin: 0, fontSize: 20, fontWeight: 500 }}>
+            {[metric.value, metric.unit].filter(Boolean).join("\u00a0")}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
+  );
+};
+
 const NotificationItem = (props) => {
   const { t } = useTranslation();
   const { dateFormat, timeFormat } = usePrefCache();
   const { notification } = props;
   const { attachment } = notification;
+  const metricsOnly = notification.metrics?.length > 0 && !attachment; // Metrics replace message and progress, like on Android
   const date = formatDateTime(notification.time, dateFormat, timeFormat);
   const otherTags = unmatchedTags(notification.tags);
   const tags = otherTags.length > 0 ? otherTags.join(", ") : null;
@@ -363,11 +385,12 @@ const NotificationItem = (props) => {
           </Typography>
         )}
         <Typography variant="body1" sx={{ whiteSpace: "pre-line", overflowX: "auto" }}>
-          <NotificationBody notification={notification} />
+          {!metricsOnly && <NotificationBody notification={notification} />}
           {maybeActionErrors(notification)}
         </Typography>
+        <NotificationMetrics notification={notification} />
         <NotificationStatus notification={notification} />
-        <NotificationProgress notification={notification} />
+        {!metricsOnly && <NotificationProgress notification={notification} />}
         {attachment && <Attachment attachment={attachment} />}
         {tags && (
           <Typography sx={{ fontSize: 14 }} color="text.secondary">

@@ -100,6 +100,13 @@ func MessageData(m *model.Message) (map[string]string, error) {
 	if m.Status != "" {
 		data["status"] = m.Status
 	}
+	if len(m.Metrics) > 0 {
+		metrics, err := json.Marshal(m.Metrics)
+		if err != nil {
+			return nil, err
+		}
+		data["metrics"] = string(metrics)
+	}
 	if m.PollID != "" {
 		data["poll_id"] = m.PollID
 	}

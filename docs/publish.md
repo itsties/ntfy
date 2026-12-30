@@ -3748,6 +3748,7 @@ all the supported fields:
 | `live`        | -        | *bool or string*                 | `true` or `30m`                           | Makes this a [live notification](#live-notifications)                                     |
 | `countdown`   | -        | *string or int*                  | `45m`, `5pm`                              | [Countdown](#live-notifications) to a duration or time                                    |
 | `status`      | -        | *string*                         | `Armed`                                   | [Very short text](#live-notifications) for the status bar                                 |
+| `metrics`     | -        | *JSON array*                     | *(see [metrics](#metrics))*               | Up to three [labelled values](#metrics)                                                   |
 
 ## Webhooks (publish via GET) 
 _Supported on:_ :material-android: :material-apple: :material-firefox:
@@ -4233,6 +4234,7 @@ Once the progress is complete (e.g. `100`, or `4/4`), or if you publish an updat
     ```
 
 On Android 16 and above, steps are shown as individual segments. On older versions, they are shown as a regular progress bar.
+If you also pass [metrics](#metrics), the web app and Android 17 and above show those instead of the progress bar.
 Clients that do not support progress show the notification without it, so be sure to put anything important in the message.
 
 !!! info
@@ -4254,7 +4256,7 @@ a while, such as a running job, a washing machine or an alarm system. Publish up
 | `X-Status`    | `Armed`, `21.5°`      | Very short text for the status bar chip (max. 32 characters, but only about 7 fit)                                |
 
 All of them can be combined with each other, and with a [progress](#progress-notifications). The status bar chip shows the
-status if there is one, otherwise the countdown, or the progress. A notification with a countdown is
+status if there is one, otherwise the first [metric](#metrics), the countdown, or the progress. A notification with a countdown is
 always live, unless you turn that off with `X-Live: no`. `X-Status` also works in regular notifications.
 
 Every update starts the time anew. A countdown overrides the time in `X-Live`: the
@@ -4285,6 +4287,65 @@ notification. If you swipe a live notification away, it stays away until it ends
 
 !!! info
     Notifications with an image attachment, and those with min priority, are pinned but not shown in the status bar.
+
+### Metrics
+_Supported on:_ :material-android: :material-firefox:
+
+Use the `X-Metrics` header (or its alias `Metrics`) to show up to three labelled values in a notification, such as temperatures.
+Like [actions](#action-buttons), they are separated by semicolons, and their fields by commas:
+
+```
+<label1>, <value1>[, <unit1>]; <label2>, <value2>[, <unit2>]; ...
+```
+
+=== "Command line (curl)"
+    ```
+    curl \
+        -H "Live: yes" \
+        -H "Metrics: Nozzle, 215, °C; Bed, 60, °C; Progress, 45, %" \
+        -d "Nozzle 215 °C, bed 60 °C, progress 45%" \
+        ntfy.sh/mytopic/printer
+    ```
+
+=== "ntfy CLI"
+    ```
+    ntfy publish --sequence-id=printer --live=yes \
+        --metrics="Nozzle, 215, °C; Bed, 60, °C; Progress, 45, %" \
+        mytopic "Nozzle 215 °C, bed 60 °C, progress 45%"
+    ```
+
+=== "JSON"
+    ```
+    curl ntfy.sh -d '{
+        "topic": "mytopic",
+        "message": "Nozzle 215 °C, bed 60 °C",
+        "metrics": [
+          { "label": "Nozzle", "value": 215, "unit": "°C" },
+          { "label": "Bed", "value": 60, "unit": "°C" }
+        ]
+      }'
+    ```
+
+Fields may contain any characters except line breaks. If there is a comma, a semicolon or a quote in a field, put it in single or
+double quotes, e.g. `Temp, "21,5", °C`. Labels can have up to 20 characters, values up to 32, and units up to 10, but only
+about 10 characters of a label fit.
+
+Metrics can be combined with [action buttons](#action-buttons) and [live notifications](#live-notifications), in which case the
+status bar chip shows the `X-Status`, or else the first metric.
+
+!!! warning "Metrics and progress"
+    A notification shows **either metrics, or the message and [progress](#progress-notifications)**. If you pass all of them, this is what is shown:
+
+    | Where                              | Metrics | Message | Progress |
+    |------------------------------------|---------|---------|----------|
+    | Notification, Android 17+          | ✔️      | -       | -        |
+    | Notification, Android 16 and older | -       | ✔️      | ✔️       |
+    | Android app                        | ✔️      | ✔️      | ✔️       |
+    | Web app                            | ✔️      | -       | -        |
+    | Browser notification               | -       | ✔️      | -        |
+
+    To show the progress along with other metrics, pass it as a metric, e.g. `Progress, 45, %`. If there is an attachment, the
+    message and the progress are always shown, and Android notifications do not show the metrics.
 
 ### Clearing notifications
 Clearing a notification means **marking it as read and dismissing it from the notification drawer**. 
@@ -5126,6 +5187,7 @@ table in their canonical form.
 | `X-Live`        | `Live`                                     | Makes this a [live notification](#live-notifications) (`yes`, or a duration)                  |
 | `X-Countdown`   | `Countdown`                                | [Countdown](#live-notifications) to a duration or time                                        |
 | `X-Status`      | `Status`                                   | [Very short text](#live-notifications) for the status bar                                     |
+| `X-Metrics`     | `Metrics`, `Metric`                        | Up to three [labelled values](#metrics)                                                       |
 | `X-Priority`    | `Priority`, `prio`, `p`                    | [Message priority](#message-priority)                                                         |
 | `X-Tags`        | `Tags`, `Tag`, `ta`                        | [Tags and emojis](#tags-emojis)                                                               |
 | `X-Delay`       | `Delay`, `X-At`, `At`, `X-In`, `In`        | Timestamp or duration for [delayed delivery](#scheduled-delivery)                             |

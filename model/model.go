@@ -48,6 +48,7 @@ type Message struct {
 	LiveUntil   int64       `json:"live_until,omitempty"` // Unix time in seconds until which this is a live notification, 0 if not live
 	Countdown   int64       `json:"countdown,omitempty"`  // Unix time in seconds that clients count down to, 0 if not set
 	Status      string      `json:"status,omitempty"`     // Very short text that sums up a live notification, e.g. "Armed"
+	Metrics     []*Metric   `json:"metrics,omitempty"`    // Labelled values, e.g. temperatures
 	PollID      string      `json:"poll_id,omitempty"`
 	ContentType string      `json:"content_type,omitempty"` // text/plain by default (if empty), or text/markdown
 	Encoding    string      `json:"encoding,omitempty"`     // Empty for raw UTF-8, or "base64" for encoded bytes

@@ -38,7 +38,7 @@ const (
 
 	// insertMessageColumns is the number of values insertMessageArgs returns per message, which is
 	// the number of columns in each backend's INSERT statement
-	insertMessageColumns = 28
+	insertMessageColumns = 29
 )
 
 const (
@@ -206,6 +206,14 @@ func insertMessageArgs(m *model.Message) ([]any, error) {
 		}
 		progressStr = string(progressBytes)
 	}
+	var metricsStr string
+	if len(m.Metrics) > 0 {
+		metricsBytes, err := json.Marshal(m.Metrics)
+		if err != nil {
+			return nil, err
+		}
+		metricsStr = string(metricsBytes)
+	}
 	var sender string
 	if m.Sender.IsValid() {
 		sender = m.Sender.String()
@@ -239,6 +247,7 @@ func insertMessageArgs(m *model.Message) ([]any, error) {
 		m.LiveUntil,
 		m.Countdown,
 		util.SanitizeUTF8(m.Status),
+		metricsStr,
 	}, nil
 }
 
@@ -714,7 +723,7 @@ func readMessages(rows *sql.Rows) ([]*model.Message, error) {
 func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 	var timestamp, expires, attachmentSize, attachmentExpires, liveUntil, countdown int64
 	var priority int
-	var id, sequenceID, event, topic, msg, title, tagsStr, click, icon, actionsStr, attachmentName, attachmentType, attachmentURL, sender, user, contentType, encoding, progressStr, status string
+	var id, sequenceID, event, topic, msg, title, tagsStr, click, icon, actionsStr, attachmentName, attachmentType, attachmentURL, sender, user, contentType, encoding, progressStr, status, metricsStr string
 	dest := []any{
 		&id,
 		&sequenceID,
@@ -742,6 +751,7 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		&liveUntil,
 		&countdown,
 		&status,
+		&metricsStr,
 	}
 	if err := rows.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
@@ -759,6 +769,12 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 	var progress *model.Progress
 	if progressStr != "" {
 		if err := json.Unmarshal([]byte(progressStr), &progress); err != nil {
+			return nil, err
+		}
+	}
+	var metrics []*model.Metric
+	if metricsStr != "" {
+		if err := json.Unmarshal([]byte(metricsStr), &metrics); err != nil {
 			return nil, err
 		}
 	}
@@ -795,6 +811,7 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		LiveUntil:   liveUntil,
 		Countdown:   countdown,
 		Status:      status,
+		Metrics:     metrics,
 		Sender:      senderIP,
 		User:        user,
 		ContentType: contentType,

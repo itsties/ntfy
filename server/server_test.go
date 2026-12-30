@@ -6818,3 +6818,28 @@ func TestServer_PublishAsJSON_Live(t *testing.T) {
 		require.Zero(t, m.LiveUntil)
 	})
 }
+
+func TestServer_PublishWithMetrics(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+		expected := []*model.Metric{{Label: "Nozzle", Value: "215", Unit: "°C"}, {Label: "Progress", Value: "45", Unit: "%"}}
+
+		response := request(t, s, "PUT", "/mytopic/printer", "Printing", map[string]string{
+			"Metrics": "'Nozzle', 215, '°C'; 'Progress', 45, '%'",
+		})
+		require.Equal(t, 200, response.Code)
+		require.Equal(t, expected, toMessage(t, response.Body.String()).Metrics)
+		response = request(t, s, "PUT", "/", `{"topic":"mytopic","metrics":[{"label":"Nozzle","value":215,"unit":"°C"},{"label":"Progress","value":"45","unit":"%"}]}`, nil)
+		require.Equal(t, 200, response.Code)
+		require.Equal(t, expected, toMessage(t, response.Body.String()).Metrics)
+
+		messages := toMessages(t, request(t, s, "GET", "/mytopic/json?poll=1", "", nil).Body.String())
+		require.Len(t, messages, 2)
+		require.Equal(t, expected, messages[0].Metrics)
+
+		response = request(t, s, "PUT", "/mytopic", "test", map[string]string{"Metrics": "Temp, 21,5"})
+		require.Equal(t, 400, response.Code)
+		require.Equal(t, 40078, toHTTPError(t, response.Body.String()).Code)
+		require.Contains(t, response.Body.String(), "decimal comma")
+	})
+}

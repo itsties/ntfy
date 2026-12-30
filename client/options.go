@@ -117,6 +117,11 @@ func WithStatus(status string) PublishOption {
 	return WithHeader("X-Status", status)
 }
 
+// WithMetrics shows up to three labelled values, in the format "label, value, unit; label, value, unit", or as JSON
+func WithMetrics(metrics string) PublishOption {
+	return WithHeader("X-Metrics", metrics)
+}
+
 // WithEmail instructs the server to also send the message to the given e-mail address
 func WithEmail(email string) PublishOption {
 	return WithHeader("X-Email", email)

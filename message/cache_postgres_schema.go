@@ -37,7 +37,8 @@ const (
 			progress TEXT NOT NULL DEFAULT '',
 			live_until BIGINT NOT NULL DEFAULT 0,
 			countdown BIGINT NOT NULL DEFAULT 0,
-			status TEXT NOT NULL DEFAULT ''
+			status TEXT NOT NULL DEFAULT '',
+			metrics TEXT NOT NULL DEFAULT ''
 		);
 		CREATE INDEX IF NOT EXISTS idx_message_mid ON message (mid);
 		CREATE INDEX IF NOT EXISTS idx_message_sequence_id ON message (sequence_id);
@@ -83,6 +84,11 @@ const (
 		ALTER TABLE message ADD COLUMN IF NOT EXISTS countdown BIGINT NOT NULL DEFAULT 0;
 		ALTER TABLE message ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT '';
 	`
+
+	// 19 -> 20
+	postgresMigrate19To20AddMetricsQuery = `
+		ALTER TABLE message ADD COLUMN IF NOT EXISTS metrics TEXT NOT NULL DEFAULT '';
+	`
 )
 
 var (
@@ -96,5 +102,6 @@ var (
 		{From: 16, To: 17}: schema.Query(postgresMigrate16To17CreateIndexQuery),
 		{From: 17, To: 18}: schema.Query(postgresMigrate17To18AddProgressQuery),
 		{From: 18, To: 19}: schema.Query(postgresMigrate18To19AddLiveQuery),
+		{From: 19, To: 20}: schema.Query(postgresMigrate19To20AddMetricsQuery),
 	}
 )

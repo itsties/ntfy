@@ -1579,6 +1579,12 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 	if utf8.RuneCountInString(m.Status) > messageStatusLengthLimit {
 		return false, false, "", "", "", false, "", errHTTPBadRequestStatusTooLong
 	}
+	if metricsStr := readParam(r, "x-metrics", "metrics", "metric"); metricsStr != "" {
+		m.Metrics, e = model.ParseMetrics(metricsStr)
+		if e != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestMetricsInvalid.Wrap("%s", e.Error())
+		}
+	}
 	contentType, markdown := readParam(r, "content-type", "content_type"), readBoolParam(r, false, "x-markdown", "markdown", "md")
 	if markdown || isMarkdownContentType(contentType) {
 		m.ContentType = "text/markdown"
@@ -2526,6 +2532,13 @@ func (s *Server) transformBodyJSON(next handleFunc) handleFunc {
 		}
 		if m.Status != "" {
 			r.Header.Set("X-Status", m.Status)
+		}
+		if len(m.Metrics) > 0 {
+			metricsStr, err := json.Marshal(m.Metrics)
+			if err != nil {
+				return errHTTPBadRequestMessageJSONInvalid
+			}
+			r.Header.Set("X-Metrics", string(metricsStr))
 		}
 		return next(w, r, v)
 	}

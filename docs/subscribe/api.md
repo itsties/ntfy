@@ -374,6 +374,7 @@ format of the message. It's very straight forward:
 | `live_until`  | -        | *number*                                                                        | `1767103200`                                          | Unix time until which this is a [live notification](../publish.md#live-notifications), unless updated |
 | `countdown`   | -        | *number*                                                                        | `1767103200`                                          | Unix time that the [countdown](../publish.md#live-notifications) runs to |
 | `status`      | -        | *string*                                                                        | `Armed`                                               | [Very short text](../publish.md#live-notifications) that sums up the notification |
+| `metrics`     | -        | *JSON array*                                                                    | `[{"label":"Bed","value":"60","unit":"°C"}]`          | Up to three [labelled values](../publish.md#metrics) |
 
 **Attachment** (part of the message, see [attachments](../publish.md#attachments) for details):
 
