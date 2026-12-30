@@ -94,6 +94,12 @@ func WithSequenceID(sequenceID string) PublishOption {
 	return WithHeader("X-Sequence-ID", sequenceID)
 }
 
+// WithProgress sets the progress of an ongoing task: a percentage ("45"), a step ("2/4"), or "indeterminate".
+// Use it along with WithSequenceID to update an existing notification.
+func WithProgress(progress string) PublishOption {
+	return WithHeader("X-Progress", progress)
+}
+
 // WithEmail instructs the server to also send the message to the given e-mail address
 func WithEmail(email string) PublishOption {
 	return WithHeader("X-Email", email)

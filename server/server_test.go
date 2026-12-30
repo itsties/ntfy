@@ -930,6 +930,66 @@ func TestServer_PublishAsJSON_WithSequenceID(t *testing.T) {
 	})
 }
 
+func TestServer_PublishWithProgress(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+
+		// Header, and query parameter
+		response := request(t, s, "PUT", "/mytopic/deploy", "Running tests", map[string]string{
+			"Progress": "2/4",
+		})
+		require.Equal(t, 200, response.Code)
+		require.Contains(t, response.Body.String(), `"progress":{"value":2,"max":4}`)
+		response = request(t, s, "GET", "/mytopic/publish?progress=0", "", nil)
+		require.Equal(t, 200, response.Code)
+		require.Equal(t, &model.Progress{Value: 0, Max: 100}, toMessage(t, response.Body.String()).Progress)
+
+		// Progress is not set if it is not passed
+		response = request(t, s, "PUT", "/mytopic", "no progress", nil)
+		require.Equal(t, 200, response.Code)
+		require.NotContains(t, response.Body.String(), "progress\":")
+
+		// Progress is cached
+		response = request(t, s, "GET", "/mytopic/json?poll=1", "", nil)
+		messages := toMessages(t, response.Body.String())
+		require.Len(t, messages, 3)
+		require.Equal(t, &model.Progress{Value: 2, Max: 4}, messages[0].Progress)
+		require.Equal(t, &model.Progress{Value: 0, Max: 100}, messages[1].Progress)
+		require.Nil(t, messages[2].Progress)
+
+		// Invalid
+		for _, progress := range []string{"101", "-1", "5/4", "almost"} {
+			response = request(t, s, "PUT", "/mytopic", "test", map[string]string{
+				"X-Progress": progress,
+			})
+			require.Equal(t, 400, response.Code)
+			require.Equal(t, 40074, toHTTPError(t, response.Body.String()).Code)
+		}
+	})
+}
+
+func TestServer_PublishAsJSON_WithProgress(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+		for progress, expected := range map[string]*model.Progress{
+			`0`:               {Value: 0, Max: 100},
+			`45`:              {Value: 45, Max: 100},
+			`"45%"`:           {Value: 45, Max: 100},
+			`"2/4"`:           {Value: 2, Max: 4},
+			`"indeterminate"`: {Indeterminate: true},
+			`null`:            nil,
+		} {
+			response := request(t, s, "PUT", "/", fmt.Sprintf(`{"topic":"mytopic","message":"hi","progress":%s}`, progress), nil)
+			require.Equal(t, 200, response.Code, progress)
+			require.Equal(t, expected, toMessage(t, response.Body.String()).Progress, progress)
+		}
+		response := request(t, s, "PUT", "/", `{"topic":"mytopic","message":"hi","progress":45.5}`, nil)
+		require.Equal(t, 40074, toHTTPError(t, response.Body.String()).Code)
+		response = request(t, s, "PUT", "/", `{"topic":"mytopic","message":"hi","progress":{"value":1}}`, nil)
+		require.Equal(t, 400, response.Code)
+	})
+}
+
 func TestServer_PublishWithInvalidSIDInPath(t *testing.T) {
 	forEachBackend(t, func(t *testing.T, databaseURL string) {
 		s := newTestServer(t, newTestConfig(t, databaseURL))

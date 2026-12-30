@@ -84,6 +84,13 @@ func MessageData(m *model.Message) (map[string]string, error) {
 		data["attachment_expires"] = fmt.Sprintf("%d", m.Attachment.Expires)
 		data["attachment_url"] = m.Attachment.URL
 	}
+	if m.Progress != nil {
+		progress, err := json.Marshal(m.Progress)
+		if err != nil {
+			return nil, err
+		}
+		data["progress"] = string(progress)
+	}
 	if m.PollID != "" {
 		data["poll_id"] = m.PollID
 	}

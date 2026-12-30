@@ -44,6 +44,7 @@ type Message struct {
 	Icon        string      `json:"icon,omitempty"`
 	Actions     []*Action   `json:"actions,omitempty"`
 	Attachment  *Attachment `json:"attachment,omitempty"`
+	Progress    *Progress   `json:"progress,omitempty"` // Progress of an ongoing task, nil if not set
 	PollID      string      `json:"poll_id,omitempty"`
 	ContentType string      `json:"content_type,omitempty"` // text/plain by default (if empty), or text/markdown
 	Encoding    string      `json:"encoding,omitempty"`     // Empty for raw UTF-8, or "base64" for encoded bytes
