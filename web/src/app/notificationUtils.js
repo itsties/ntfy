@@ -63,6 +63,23 @@ export const validMessageIcon = (url) => {
   }
 };
 
+// More steps than this are too narrow to tell apart, and are shown as a continuous bar
+export const progressStepsMax = 20;
+
+/**
+ * Computes how to show the progress of a message: null if there is none (or if it is complete), otherwise the
+ * percentage (undefined if indeterminate), and the number of steps if it should be shown in steps.
+ */
+export const progressInfo = (message) => {
+  const { progress } = message;
+  if (!progress) return null;
+  if (progress.indeterminate) return { indeterminate: true };
+  const { value, max } = progress;
+  if (!(max > 0) || !(value >= 0) || value >= max) return null;
+  const percent = Math.floor((value * 100) / max);
+  return max <= progressStepsMax ? { percent, value, steps: max } : { percent };
+};
+
 /**
  * Computes a unique notification tag scoped by baseUrl, topic, and sequence ID.
  * This ensures notifications from different topics with the same sequence ID don't collide.

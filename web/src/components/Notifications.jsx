@@ -5,6 +5,7 @@ import {
   CardContent,
   CircularProgress,
   Fade,
+  LinearProgress,
   Link,
   Modal,
   Snackbar,
@@ -25,7 +26,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { copyToClipboard, formatBytes, formatDateTime, maybeActionErrors, openUrl, shortUrl, topicUrl, unmatchedTags } from "../app/utils";
 import { ACTION_BROADCAST, ACTION_COPY, ACTION_HTTP, ACTION_VIEW } from "../app/actions";
-import { formatMessage, formatTitle, isImage } from "../app/notificationUtils";
+import { formatMessage, formatTitle, isImage, progressInfo } from "../app/notificationUtils";
 import { LightboxBackdrop, Paragraph, VerticallyCenteredContainer } from "./styles";
 import subscriptionManager from "../app/SubscriptionManager";
 import notifier from "../app/Notifier";
@@ -215,6 +216,47 @@ const NotificationBody = ({ notification }) => {
   return autolink(formatted);
 };
 
+const NotificationProgress = (props) => {
+  const { t } = useTranslation();
+  const progress = progressInfo(props.notification);
+  if (!progress) {
+    return null;
+  }
+  const { indeterminate, percent, value, steps } = progress;
+  const label = t("notifications_progress");
+  if (indeterminate) {
+    return <LinearProgress aria-label={label} sx={{ marginTop: 1.5, marginBottom: 1 }} />;
+  }
+  return (
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center", marginTop: 0.5 }}>
+      {steps ? (
+        <Stack
+          direction="row"
+          spacing={0.5}
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={steps}
+          aria-valuenow={value}
+          sx={{ flexGrow: 1 }}
+        >
+          {Array.from({ length: steps }, (_, i) => (
+            <Box
+              key={i}
+              sx={{ flexGrow: 1, height: 4, borderRadius: 1, backgroundColor: i < value ? "primary.main" : "action.disabledBackground" }}
+            />
+          ))}
+        </Stack>
+      ) : (
+        <LinearProgress variant="determinate" value={percent} aria-label={label} sx={{ flexGrow: 1 }} />
+      )}
+      <Typography sx={{ fontSize: 14 }} color="text.secondary">
+        {steps ? `${value}/${steps}` : `${percent}%`}
+      </Typography>
+    </Stack>
+  );
+};
+
 const NotificationItem = (props) => {
   const { t } = useTranslation();
   const { dateFormat, timeFormat } = usePrefCache();
@@ -291,6 +333,7 @@ const NotificationItem = (props) => {
           <NotificationBody notification={notification} />
           {maybeActionErrors(notification)}
         </Typography>
+        <NotificationProgress notification={notification} />
         {attachment && <Attachment attachment={attachment} />}
         {tags && (
           <Typography sx={{ fontSize: 14 }} color="text.secondary">

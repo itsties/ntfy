@@ -3744,6 +3744,7 @@ all the supported fields:
 | `email`       | -        | *e-mail address or 'yes'*        | `phil@example.com` or `yes`               | E-mail address for e-mail notifications, or `yes` to use your primary verified address    |
 | `call`        | -        | *phone number or 'yes'*          | `+1222334444` or `yes`                    | Phone number to use for [voice call](#phone-calls)                                        |
 | `sequence_id` | -        | *string*                         | `my-sequence-123`                         | Sequence ID for [updating/deleting notifications](#updating-deleting-notifications)   |
+| `progress`    | -        | *string or int*                  | `45`, `2/4` or `indeterminate`            | [Progress](#progress-notifications) of an ongoing task                                    |
 
 ## Webhooks (publish via GET) 
 _Supported on:_ :material-android: :material-apple: :material-firefox:
@@ -4173,6 +4174,67 @@ field the response. A sequence of updates may look like this (first example from
 {"id":"yF84Jzvbcj","time":1673542295,"event":"message","topic":"mytopic","sequence_id":"xE73Iyuabi","message":"Download 50% ..."}
 {"id":"zG95Kawdde","time":1673542300,"event":"message","topic":"mytopic","sequence_id":"xE73Iyuabi","message":"Download complete"}
 ```
+
+### Progress notifications
+_Supported on:_ :material-android: :material-firefox:
+
+To show a progress bar in a notification, pass the `X-Progress` header (or its alias `Progress`). Publish updates with the
+same [sequence ID](#updating-notifications), so that they replace each other instead of piling up. The progress can be:
+
+| Progress        | Description                                                                                                |
+|-----------------|------------------------------------------------------------------------------------------------------------|
+| `45` or `45%`   | A percentage, as a whole number between 0 and 100                                                          |
+| `2/4`           | A fraction, or the number of completed steps out of a total. Up to 20 steps may be shown as individual segments. |
+| `indeterminate` | The task is ongoing, but it is not known how far along it is                                               |
+
+Once the progress is complete (e.g. `100`, or `4/4`), or if you publish an update without a progress, the progress bar is removed.
+
+=== "Command line (curl)"
+    ```
+    # Percentage
+    curl -H "Progress: 45" -d "Copying files" ntfy.sh/mytopic/backup-123
+    curl -d "Backup complete" ntfy.sh/mytopic/backup-123
+
+    # Steps
+    curl -H "Progress: 2/4" -d "Running tests" ntfy.sh/mytopic/deploy-123
+    ```
+
+=== "ntfy CLI"
+    ```
+    ntfy publish --sequence-id=backup-123 --progress=45 mytopic "Copying files"
+    ntfy publish --sequence-id=deploy-123 --progress=2/4 mytopic "Running tests"
+    ```
+
+=== "HTTP"
+    ``` http
+    POST /mytopic/backup-123 HTTP/1.1
+    Host: ntfy.sh
+    Progress: 45
+
+    Copying files
+    ```
+
+=== "JavaScript"
+    ``` javascript
+    await fetch('https://ntfy.sh/mytopic/backup-123', {
+      method: 'POST',
+      headers: { 'Progress': '45' },
+      body: 'Copying files'
+    });
+    ```
+
+=== "Python"
+    ``` python
+    requests.post("https://ntfy.sh/mytopic/backup-123",
+        headers={"Progress": "45"}, data="Copying files")
+    ```
+
+On Android 16 and above, steps are shown as individual segments. On older versions, they are shown as a regular progress bar.
+Clients that do not support progress show the notification without it, so be sure to put anything important in the message.
+
+!!! info
+    Every update is a regular message, and counts towards your [message limits](#limitations). Publish an update every
+    few percent or every few seconds, not for every single change.
 
 ### Clearing notifications
 Clearing a notification means **marking it as read and dismissing it from the notification drawer**. 
@@ -5010,6 +5072,7 @@ table in their canonical form.
 | `X-Message`     | `Message`, `m`                             | Main body of the message as shown in the notification                                         |
 | `X-Title`       | `Title`, `t`                               | [Message title](#message-title)                                                               |
 | `X-Sequence-ID` | `Sequence-ID`, `SID`                       | [Sequence ID](#updating-deleting-notifications) for updating/clearing/deleting notifications  |
+| `X-Progress`    | `Progress`                                 | [Progress](#progress-notifications) of an ongoing task (`45`, `2/4`, or `indeterminate`)      |
 | `X-Priority`    | `Priority`, `prio`, `p`                    | [Message priority](#message-priority)                                                         |
 | `X-Tags`        | `Tags`, `Tag`, `ta`                        | [Tags and emojis](#tags-emojis)                                                               |
 | `X-Delay`       | `Delay`, `X-At`, `At`, `X-In`, `In`        | Timestamp or duration for [delayed delivery](#scheduled-delivery)                             |

@@ -9,6 +9,7 @@ import {
   messageWithSequenceId,
   icon,
   validMessageIcon,
+  progressInfo,
 } from "./notificationUtils";
 
 // Pick a real alias/emoji pair so we don't hardcode a specific glyph that could change upstream.
@@ -175,5 +176,24 @@ describe("messageWithSequenceId", () => {
   it("returns the message unchanged when sequenceId already set", () => {
     const m = { id: "a", sequenceId: 1 };
     expect(messageWithSequenceId(m)).toBe(m);
+  });
+});
+
+describe("progressInfo", () => {
+  it.each([
+    [undefined, null],
+    [{ value: 0, max: 100 }, { percent: 0 }],
+    [{ value: 45, max: 100 }, { percent: 45 }],
+    [{ value: 1199, max: 1200 }, { percent: 99 }],
+    [
+      { value: 2, max: 4 },
+      { percent: 50, value: 2, steps: 4 },
+    ],
+    [{ value: 0, max: 0, indeterminate: true }, { indeterminate: true }],
+    [{ value: 100, max: 100 }, null], // Complete, so there is nothing to show
+    [{ value: 4, max: 4 }, null],
+    [{ value: 0, max: 0 }, null],
+  ])("%j -> %j", (progress, expected) => {
+    expect(progressInfo({ id: "a", progress })).toEqual(expected);
   });
 });

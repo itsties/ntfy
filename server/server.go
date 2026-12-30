@@ -1550,6 +1550,12 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 			return false, false, "", "", "", false, "", errHTTPBadRequestActionsInvalid.Wrap("%s", e.Error())
 		}
 	}
+	if progressStr := readParam(r, "x-progress", "progress"); progressStr != "" {
+		m.Progress, e = model.ParseProgress(progressStr)
+		if e != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestProgressInvalid
+		}
+	}
 	contentType, markdown := readParam(r, "content-type", "content_type"), readBoolParam(r, false, "x-markdown", "markdown", "md")
 	if markdown || isMarkdownContentType(contentType) {
 		m.ContentType = "text/markdown"
@@ -2458,6 +2464,9 @@ func (s *Server) transformBodyJSON(next handleFunc) handleFunc {
 		}
 		if m.SequenceID != "" {
 			r.Header.Set("X-Sequence-ID", m.SequenceID)
+		}
+		if m.Progress != "" {
+			r.Header.Set("X-Progress", string(m.Progress))
 		}
 		return next(w, r, v)
 	}

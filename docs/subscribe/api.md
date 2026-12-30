@@ -370,6 +370,7 @@ format of the message. It's very straight forward:
 | `click`       | -        | *URL*                                                                           | `https://example.com`                                 | Website opened when notification is [clicked](../publish.md#click-action)                                                            |
 | `actions`     | -        | *JSON array*                                                                    | *see [actions buttons](../publish.md#action-buttons)* | [Action buttons](../publish.md#action-buttons) that can be displayed in the notification                                             |
 | `attachment`  | -        | *JSON object*                                                                   | *see below*                                           | Details about an attachment (name, URL, size, ...)                                                                                   |
+| `progress`    | -        | *JSON object*                                                                   | *see below*                                           | [Progress](../publish.md#progress-notifications) of an ongoing task                                                                  |
 
 **Attachment** (part of the message, see [attachments](../publish.md#attachments) for details):
 
@@ -380,6 +381,14 @@ format of the message. It's very straight forward:
 | `type`    | -️       | *mime type* | `image/jpeg`                   | Mime type of the attachment, only defined if attachment was uploaded to ntfy server                       |
 | `size`    | -️       | *number*    | `33848`                        | Size of the attachment in bytes, only defined if attachment was uploaded to ntfy server                   |
 | `expires` | -️       | *number*    | `1635528741`                   | Attachment expiry date as Unix time stamp, only defined if attachment was uploaded to ntfy server         |
+
+**Progress** (part of the message, see [progress notifications](../publish.md#progress-notifications) for details):
+
+| Field           | Required | Type     | Example | Description                                                                                 |
+|-----------------|----------|----------|---------|---------------------------------------------------------------------------------------------|
+| `value`         | ✔️       | *number* | `2`     | Current progress, between 0 and `max`                                                       |
+| `max`           | ✔️       | *number* | `4`     | Value at which the task is complete; `100` for percentages, `0` if indeterminate            |
+| `indeterminate` | -        | *bool*   | `true`  | Only set (to `true`) if the task is ongoing, but it is not known how far along it is        |
 
 Here's an example for each message type:
 

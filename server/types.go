@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"heckel.io/ntfy/v2/cluster"
@@ -29,6 +30,26 @@ type publishMessage struct {
 	Firebase   string         `json:"firebase"` // use string as it defaults to true (or use &bool instead)
 	Delay      string         `json:"delay"`
 	Timezone   string         `json:"timezone"`
+	Progress   progressParam  `json:"progress"`
+}
+
+// progressParam is the progress when publishing as JSON, either a string ("45%", "2/4", "indeterminate"),
+// or a number (45). It is validated along with the X-Progress header, see model.ParseProgress.
+type progressParam string
+
+// UnmarshalJSON accepts a JSON string or number
+func (p *progressParam) UnmarshalJSON(b []byte) error {
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		*p = progressParam(s)
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	*p = progressParam(n.String())
+	return nil
 }
 
 // dispatchOpts selects which delivery targets fire for a published message, beyond delivery

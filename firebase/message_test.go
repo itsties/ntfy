@@ -404,3 +404,15 @@ func TestAPNSCollapseID(t *testing.T) {
 	require.NotContains(t, APNSCollapseID(a), "status")           // Does not give away the sequence ID
 	require.Len(t, APNSCollapseID(a), 64)                         // The APNs limit
 }
+
+func TestMessageData_Progress(t *testing.T) {
+	m := model.NewDefaultMessage("mytopic", "hi")
+	data, err := MessageData(m)
+	require.Nil(t, err)
+	require.NotContains(t, data, "progress")
+
+	m.Progress = &model.Progress{Value: 2, Max: 4}
+	data, err = MessageData(m)
+	require.Nil(t, err)
+	require.Equal(t, `{"value":2,"max":4}`, data["progress"])
+}

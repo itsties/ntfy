@@ -35,6 +35,7 @@ var flagsPublish = append(
 	&cli.StringFlag{Name: "template", Aliases: []string{"tpl"}, EnvVars: []string{"NTFY_TEMPLATE"}, Usage: "use templates to transform JSON message body"},
 	&cli.StringFlag{Name: "filename", Aliases: []string{"name", "n"}, EnvVars: []string{"NTFY_FILENAME"}, Usage: "filename for the attachment"},
 	&cli.StringFlag{Name: "sequence-id", Aliases: []string{"sequence_id", "sid", "S"}, EnvVars: []string{"NTFY_SEQUENCE_ID"}, Usage: "sequence ID for updating notifications"},
+	&cli.StringFlag{Name: "progress", EnvVars: []string{"NTFY_PROGRESS"}, Usage: "progress of an ongoing task: percentage (45), step (2/4), or 'indeterminate'"},
 	&cli.StringFlag{Name: "file", Aliases: []string{"f"}, EnvVars: []string{"NTFY_FILE"}, Usage: "file to upload as an attachment"},
 	&cli.StringFlag{Name: "email", Aliases: []string{"mail", "e"}, EnvVars: []string{"NTFY_EMAIL"}, Usage: "also send to e-mail address"},
 	&cli.StringFlag{Name: "user", Aliases: []string{"u"}, EnvVars: []string{"NTFY_USER"}, Usage: "username[:password] used to auth against the server"},
@@ -66,6 +67,7 @@ Examples:
   ntfy pub --tags=warning,skull backups "Backups failed"  # Add tags/emojis to message
   ntfy pub --delay=10s delayed_topic Laterzz              # Delay message by 10s
   ntfy pub --at=8:30am delayed_topic Laterzz              # Send message at 8:30am
+  ntfy pub -S job1 --progress=45 backups "Copying files"  # Show progress, update using the same sequence ID
   ntfy pub -e phil@example.com alerts 'App is down!'      # Also send email to phil@example.com
   ntfy pub --click="https://reddit.com" redd 'New msg'    # Opens Reddit when notification is clicked
   ntfy pub --icon="http://some.tld/icon.png" 'Icon!'      # Send notification with custom icon
@@ -104,6 +106,7 @@ func execPublish(c *cli.Context) error {
 	template := c.String("template")
 	filename := c.String("filename")
 	sequenceID := c.String("sequence-id")
+	progress := c.String("progress")
 	file := c.String("file")
 	email := c.String("email")
 	user := c.String("user")
@@ -159,6 +162,9 @@ func execPublish(c *cli.Context) error {
 	}
 	if sequenceID != "" {
 		options = append(options, client.WithSequenceID(sequenceID))
+	}
+	if progress != "" {
+		options = append(options, client.WithProgress(progress))
 	}
 	if email != "" {
 		options = append(options, client.WithEmail(email))

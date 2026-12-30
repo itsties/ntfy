@@ -1342,3 +1342,24 @@ func TestStore_MessagesSinceID_ReplicaLagFallsBackToPrimary(t *testing.T) {
 	require.Nil(t, err)
 	require.Equal(t, []string{"m1", "m2", "m3", "m4", "m5"}, bodies(messages))
 }
+
+func TestStore_Progress(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, s *message.Cache) {
+		m1 := model.NewDefaultMessage("mytopic", "no progress")
+		m1.Time = 1
+		m2 := model.NewDefaultMessage("mytopic", "just started")
+		m2.Time = 2
+		m2.Progress = &model.Progress{Value: 0, Max: 4}
+		m3 := model.NewDefaultMessage("mytopic", "who knows")
+		m3.Time = 3
+		m3.Progress = &model.Progress{Indeterminate: true}
+		require.Nil(t, s.AddMessages([]*model.Message{m1, m2, m3}))
+
+		messages, err := s.Messages("mytopic", model.SinceAllMessages, false)
+		require.Nil(t, err)
+		require.Len(t, messages, 3)
+		require.Nil(t, messages[0].Progress)
+		require.Equal(t, &model.Progress{Value: 0, Max: 4}, messages[1].Progress)
+		require.Equal(t, &model.Progress{Indeterminate: true}, messages[2].Progress)
+	})
+}
