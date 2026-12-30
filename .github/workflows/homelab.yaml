@@ -1,0 +1,144 @@
+# Keeps progress-notifications rebased on upstream main, tests it and
+# publishes ghcr.io/<owner>/ntfy:progress-notifications. Lives on the default
+# branch (homelab) because schedules only run from there; the feature branch
+# stays free of fork-only files. Upstream's workflows don't run: hourly only
+# from the default branch, the others on PRs, main or tags, never pushed here.
+#
+# Secrets: SYNC_TOKEN (fine-grained PAT: contents + workflows write on this
+# repo; GITHUB_TOKEN may not push upstream's workflow changes), NTFY_URL
+# (topic URL) and NTFY_TOKEN for failure notices.
+name: homelab
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build and push the image even if upstream has not moved
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: homelab
+  cancel-in-progress: false
+env:
+  BRANCH: progress-notifications
+  # Upstream's newest message cache schema version. The branch adds the next
+  # one; when upstream moves, the branch's migration must be renumbered (and
+  # deployed caches reset), so the sync stops instead of merging.
+  UPSTREAM_SCHEMA: "17"
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.rebase.outputs.changed }}
+      sha: ${{ steps.push.outputs.sha }}
+      version: ${{ steps.push.outputs.version }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ntfy
+          POSTGRES_PASSWORD: ntfy
+          POSTGRES_DB: ntfy_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ntfy"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NTFY_TEST_DATABASE_URL: "postgres://ntfy:ntfy@localhost:5432/ntfy_test?sslmode=disable"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+      - name: Rebase onto upstream main
+        id: rebase
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/binwiederhier/ntfy.git
+          git fetch --quiet upstream main 'refs/tags/*:refs/tags/*'
+          for db in sqlite postgres; do
+            top=$(git show upstream/main:message/cache_${db}_schema.go | grep -oE 'To: *[0-9]+' | grep -oE '[0-9]+' | sort -n | tail -1)
+            if [ "$top" != "$UPSTREAM_SCHEMA" ]; then
+              echo "::error::upstream's $db message schema is now $top (expected $UPSTREAM_SCHEMA): renumber the branch's migration, reset deployed caches, then update UPSTREAM_SCHEMA"
+              exit 1
+            fi
+          done
+          echo "old=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "already on upstream main"
+          elif git rebase upstream/main; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            git rebase --abort
+            echo "::error::rebase onto upstream main conflicts"
+            exit 1
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.rebase.outputs.changed == 'true'
+        with:
+          go-version-file: .go-version
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.rebase.outputs.changed == 'true'
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ./web/package-lock.json
+      - name: Test (as upstream's test workflow, without the race detector)
+        if: steps.rebase.outputs.changed == 'true'
+        run: |
+          make docs web
+          make web-test fmt-check vet
+          go test $(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -vE 'ntfy/v2/(test|examples|tools|web)$')
+      - name: Push
+        id: push
+        run: |
+          if [ "${{ steps.rebase.outputs.changed }}" = "true" ]; then
+            git push --force-with-lease="$BRANCH:${{ steps.rebase.outputs.old }}" origin "HEAD:$BRANCH"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$(git describe --tags --abbrev=0 upstream/main)-pn.$(git rev-parse --short=8 HEAD)" >> "$GITHUB_OUTPUT"
+  build:
+    needs: sync
+    if: needs.sync.outputs.changed == 'true' || inputs.build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.sync.outputs.sha }}
+      - name: Build and push
+        env:
+          VERSION: ${{ needs.sync.outputs.version }}
+          COMMIT: ${{ needs.sync.outputs.sha }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ntfy"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -f Dockerfile-build \
+            --build-arg VERSION="$VERSION" --build-arg COMMIT="$COMMIT" \
+            --label org.opencontainers.image.source="https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.version="$VERSION" \
+            -t "$image:$BRANCH" -t "$image:$VERSION" .
+          docker push "$image:$VERSION"
+          docker push "$image:$BRANCH"
+  notify:
+    needs: [sync, build]
+    if: failure()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Notify
+        env:
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sf -H "Authorization: Bearer $NTFY_TOKEN" -H "Title: ntfy server fork: sync or build failed" \
+            -H "Tags: warning" -H "Click: $RUN" -d "The last good image stays deployed. $RUN" "$NTFY_URL" >/dev/null
