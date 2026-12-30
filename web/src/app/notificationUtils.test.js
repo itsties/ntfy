@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import emojisMapped from "./emojisMapped";
 import {
+  closeExpiredNotifications,
   formatTitle,
   formatMessage,
   isImage,
@@ -208,5 +209,21 @@ describe("countdownText", () => {
   it("is null if there is no countdown, or it is over", () => {
     expect(countdownText({}, 1000000)).toBeNull();
     expect(countdownText({ countdown: 1000 }, 1000000)).toBeNull();
+  });
+});
+
+describe("closeExpiredNotifications", () => {
+  it("closes only expired notifications", async () => {
+    const now = Date.now() / 1000;
+    const closed = [];
+    const show = (name, data) => ({ data, close: () => closed.push(name) });
+    const notifications = [
+      show("expired", { message: { notification_expiry: now - 1 } }),
+      show("later", { message: { notification_expiry: now + 60 } }),
+      show("never", { message: { expires: now - 1 } }),
+      show("other", undefined),
+    ];
+    await closeExpiredNotifications({ getNotifications: async () => notifications });
+    expect(closed).toEqual(["expired"]);
   });
 });

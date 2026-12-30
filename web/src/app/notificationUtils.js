@@ -139,3 +139,16 @@ export const messageWithSequenceId = (message) => {
   }
   return { ...message, sequenceId: message.sequence_id || message.id };
 };
+
+/**
+ * Returns true if the notification of a message should not be shown anymore. The message itself is kept.
+ */
+export const notificationExpired = (message) => message.notification_expiry > 0 && message.notification_expiry * 1000 <= Date.now();
+
+/**
+ * Closes all browser notifications that are expired. Browsers cannot do this by themselves.
+ */
+export const closeExpiredNotifications = async (registration) => {
+  const notifications = await registration.getNotifications();
+  notifications.filter((n) => n.data?.message && notificationExpired(n.data.message)).forEach((n) => n.close());
+};

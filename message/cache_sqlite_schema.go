@@ -40,7 +40,8 @@ const (
 			live_until INT NOT NULL,
 			countdown INT NOT NULL,
 			status TEXT NOT NULL,
-			metrics TEXT NOT NULL
+			metrics TEXT NOT NULL,
+			notification_expiry INT NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS idx_mid ON messages (mid);
 		CREATE INDEX IF NOT EXISTS idx_sequence_id ON messages (sequence_id);
@@ -196,6 +197,11 @@ const (
 	sqliteMigrate19To20AlterMessagesTableQuery = `
 		ALTER TABLE messages ADD COLUMN metrics TEXT NOT NULL DEFAULT('');
 	`
+
+	// 20 -> 21
+	sqliteMigrate20To21AlterMessagesTableQuery = `
+		ALTER TABLE messages ADD COLUMN notification_expiry INT NOT NULL DEFAULT(0);
+	`
 )
 
 var (
@@ -232,6 +238,7 @@ func sqliteMigrations(cacheDuration time.Duration) schema.Migrations {
 		{From: 17, To: 18}: schema.Query(sqliteMigrate17To18AlterMessagesTableQuery),
 		{From: 18, To: 19}: schema.Query(sqliteMigrate18To19AlterMessagesTableQuery),
 		{From: 19, To: 20}: schema.Query(sqliteMigrate19To20AlterMessagesTableQuery),
+		{From: 20, To: 21}: schema.Query(sqliteMigrate20To21AlterMessagesTableQuery),
 	}
 }
 

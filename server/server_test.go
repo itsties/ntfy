@@ -6843,3 +6843,45 @@ func TestServer_PublishWithMetrics(t *testing.T) {
 		require.Contains(t, response.Body.String(), "decimal comma")
 	})
 }
+
+func TestServer_PublishWithExpiry(t *testing.T) {
+	forEachBackend(t, func(t *testing.T, databaseURL string) {
+		s := newTestServer(t, newTestConfig(t, databaseURL))
+		at := time.Now().Add(2 * time.Hour).Truncate(time.Second)
+
+		// Duration
+		response := request(t, s, "PUT", "/mytopic", "test", map[string]string{"Expiry": "1h"})
+		require.Equal(t, 200, response.Code)
+		m := toMessage(t, response.Body.String())
+		require.Equal(t, m.Time+3600, m.Expiry)
+
+		// Time, as header, query param (unescaped) and JSON
+		cet := at.In(time.FixedZone("CET", 3600)).Format(time.RFC3339)
+		response = request(t, s, "PUT", "/mytopic", "test", map[string]string{"X-Expiry": cet})
+		require.Equal(t, at.Unix(), toMessage(t, response.Body.String()).Expiry)
+		response = request(t, s, "PUT", "/mytopic?expiry="+cet, "test", nil)
+		require.Equal(t, at.Unix(), toMessage(t, response.Body.String()).Expiry)
+		response = request(t, s, "PUT", "/", `{"topic":"mytopic","expiry":"`+at.UTC().Format("2006-01-02T15:04:05.000Z")+`"}`, nil)
+		require.Equal(t, at.Unix(), toMessage(t, response.Body.String()).Expiry)
+
+		// Durations of delayed messages count from the delivery
+		response = request(t, s, "PUT", "/mytopic", "test", map[string]string{"Expiry": "10m", "Delay": "1h"})
+		m = toMessage(t, response.Body.String())
+		require.Equal(t, m.Time+600, m.Expiry)
+		require.Greater(t, m.Time, time.Now().Unix()+3500)
+
+		// This is a standard header that some HTTP clients send, and must not have an effect
+		response = request(t, s, "PUT", "/mytopic", "test", map[string]string{"Expires": "0"})
+		require.Equal(t, 200, response.Code)
+		require.NotContains(t, response.Body.String(), "notification_expiry")
+
+		messages := toMessages(t, request(t, s, "GET", "/mytopic/json?poll=1", "", nil).Body.String())
+		require.Equal(t, messages[0].Time+3600, messages[0].Expiry)
+
+		for _, expiry := range []string{"18:30", "2026-12-30 14:27", "31d", "2020-01-01T00:00:00Z"} {
+			response = request(t, s, "PUT", "/mytopic", "test", map[string]string{"Expiry": expiry})
+			require.Equal(t, 400, response.Code)
+			require.Equal(t, 40079, toHTTPError(t, response.Body.String()).Code)
+		}
+	})
+}

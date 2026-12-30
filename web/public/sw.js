@@ -6,7 +6,14 @@ import { clientsClaim } from "workbox-core";
 import { dbAsync } from "../src/app/db";
 import session from "../src/app/Session";
 import { ACTION_HTTP, ACTION_VIEW } from "../src/app/actions";
-import { badge, icon, messageWithSequenceId, notificationTag, toNotificationParams } from "../src/app/notificationUtils";
+import {
+  badge,
+  closeExpiredNotifications,
+  icon,
+  messageWithSequenceId,
+  notificationTag,
+  toNotificationParams,
+} from "../src/app/notificationUtils";
 import initI18n from "../src/app/i18n";
 import {
   EVENT_MESSAGE,
@@ -63,6 +70,9 @@ const handlePushMessage = async (data) => {
       topic: subscription.topic,
     }),
   );
+
+  // Remove outdated notifications, including this one if it was delivered too late (it has to be shown first, see above)
+  await closeExpiredNotifications(self.registration);
 
   // Don't store a message again that the user deleted (e.g. delivered via WebSocket first)
   if ((await db.notifications.get(message.id))?.deleted) {

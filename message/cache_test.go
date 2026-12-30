@@ -1379,6 +1379,7 @@ func TestStore_Live(t *testing.T) {
 		m := model.NewDefaultMessage("mytopic", "rinsing")
 		m.LiveUntil, m.Countdown, m.Status = 2000000000, 1900000000, "40 °C"
 		m.Metrics = []*model.Metric{{Label: "Temp", Value: "40", Unit: "°C"}, {Label: "Speed", Value: "1200"}}
+		m.Expiry = 1900000300
 		require.Nil(t, s.AddMessage(m))
 		messages, err := s.Messages("mytopic", model.SinceAllMessages, false)
 		require.Nil(t, err)
@@ -1387,5 +1388,6 @@ func TestStore_Live(t *testing.T) {
 		require.Equal(t, int64(1900000000), messages[0].Countdown)
 		require.Equal(t, "40 °C", messages[0].Status)
 		require.Equal(t, m.Metrics, messages[0].Metrics)
+		require.Equal(t, int64(1900000300), messages[0].Expiry)
 	})
 }

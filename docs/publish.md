@@ -3749,6 +3749,7 @@ all the supported fields:
 | `countdown`   | -        | *string or int*                  | `45m`, `5pm`                              | [Countdown](#live-notifications) to a duration or time                                    |
 | `status`      | -        | *string*                         | `Armed`                                   | [Very short text](#live-notifications) for the status bar                                 |
 | `metrics`     | -        | *JSON array*                     | *(see [metrics](#metrics))*               | Up to three [labelled values](#metrics)                                                   |
+| `expiry`      | -        | *string*                         | `10m`                                     | Duration or time after which the [notification is removed](#expiring-notifications)       |
 
 ## Webhooks (publish via GET) 
 _Supported on:_ :material-android: :material-apple: :material-firefox:
@@ -4346,6 +4347,49 @@ status bar chip shows the `X-Status`, or else the first metric.
 
     To show the progress along with other metrics, pass it as a metric, e.g. `Progress, 45, %`. If there is an attachment, the
     message and the progress are always shown, and Android notifications do not show the metrics.
+
+### Expiring notifications
+_Supported on:_ :material-android: :material-firefox:
+
+Use the `X-Expiry` header (or its alias `Expiry`) to remove a notification from the device after some time, e.g. because it is not
+relevant anymore. The message is kept, and is still shown in the Android app and the web app. The value can be one of these:
+
+* A duration, e.g. `30s`, `10m`, `1h` or `2d`. For [scheduled messages](#scheduled-delivery), it starts when the message is delivered.
+* An [ISO 8601](https://en.wikipedia.org/wiki/ISO_8601) or [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) time, e.g.
+  `2026-12-30T14:27:00+01:00` or `2026-12-30T13:27:00Z`. The timezone is required.
+
+The maximum is 30 days.
+
+=== "Command line (curl)"
+    ```
+    curl -H "Expiry: 10m" -d "Someone is at the door" ntfy.sh/mytopic
+    ```
+
+=== "ntfy CLI"
+    ```
+    ntfy publish --expiry=10m mytopic "Someone is at the door"
+    ```
+
+=== "JSON"
+    ```
+    curl ntfy.sh -d '{
+        "topic": "mytopic",
+        "message": "Someone is at the door",
+        "expiry": "2026-12-30T14:27:00+01:00"
+      }'
+    ```
+
+If the message is delivered after the notification expired, e.g. because the phone was offline, no notification is shown. If
+you [update a notification](#updating-notifications), pass the expiry again, or the new notification does not expire. For
+[live notifications](#live-notifications), whichever ends first counts.
+
+| Platform    | Notification is removed                                                                                     |
+|-------------|-------------------------------------------------------------------------------------------------------------|
+| Android app | On time, even if the app is not running                                                                     |
+| Web app     | On time while the web app is open; otherwise when it is opened, or when the next push notification arrives  |
+| iOS app     | Not supported                                                                                               |
+
+Not to be confused with `expires` in the [JSON message format](subscribe/api.md#json-message-format), which is when the server deletes the message.
 
 ### Clearing notifications
 Clearing a notification means **marking it as read and dismissing it from the notification drawer**. 
@@ -5188,6 +5232,7 @@ table in their canonical form.
 | `X-Countdown`   | `Countdown`                                | [Countdown](#live-notifications) to a duration or time                                        |
 | `X-Status`      | `Status`                                   | [Very short text](#live-notifications) for the status bar                                     |
 | `X-Metrics`     | `Metrics`, `Metric`                        | Up to three [labelled values](#metrics)                                                       |
+| `X-Expiry`      | `Expiry`                                   | Duration or time after which the [notification is removed](#expiring-notifications)            |
 | `X-Priority`    | `Priority`, `prio`, `p`                    | [Message priority](#message-priority)                                                         |
 | `X-Tags`        | `Tags`, `Tag`, `ta`                        | [Tags and emojis](#tags-emojis)                                                               |
 | `X-Delay`       | `Delay`, `X-At`, `At`, `X-In`, `In`        | Timestamp or duration for [delayed delivery](#scheduled-delivery)                             |

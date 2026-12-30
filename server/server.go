@@ -1575,6 +1575,12 @@ func (s *Server) parsePublishParams(r *http.Request, m *model.Message) (cache bo
 			return false, false, "", "", "", false, "", errHTTPBadRequestLiveInvalid
 		}
 	}
+	if expiryStr := readParam(r, "x-expiry", "expiry"); expiryStr != "" {
+		m.Expiry, e = model.ParseExpiry(expiryStr, messageTime)
+		if e != nil {
+			return false, false, "", "", "", false, "", errHTTPBadRequestExpiryInvalid
+		}
+	}
 	m.Status = strings.TrimSpace(readParam(r, "x-status", "status"))
 	if utf8.RuneCountInString(m.Status) > messageStatusLengthLimit {
 		return false, false, "", "", "", false, "", errHTTPBadRequestStatusTooLong
@@ -2539,6 +2545,9 @@ func (s *Server) transformBodyJSON(next handleFunc) handleFunc {
 				return errHTTPBadRequestMessageJSONInvalid
 			}
 			r.Header.Set("X-Metrics", string(metricsStr))
+		}
+		if m.Expiry != "" {
+			r.Header.Set("X-Expiry", m.Expiry)
 		}
 		return next(w, r, v)
 	}

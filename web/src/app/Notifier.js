@@ -1,5 +1,5 @@
 import { playSound, topicDisplayName, topicShortUrl, urlB64ToUint8Array } from "./utils";
-import { notificationTag, toNotificationParams } from "./notificationUtils";
+import { closeExpiredNotifications, notificationTag, toNotificationParams } from "./notificationUtils";
 import prefs from "./Prefs";
 import routes from "../components/routes";
 
@@ -47,6 +47,17 @@ class Notifier {
       notifications.forEach((n) => n.close());
     } catch (e) {
       console.log(`[Notifier] Error cancelling notification`, e);
+    }
+  }
+
+  async closeExpired() {
+    if (!this.granted()) {
+      return;
+    }
+    try {
+      await closeExpiredNotifications(await this.serviceWorkerRegistration());
+    } catch (e) {
+      console.log(`[Notifier] Error closing expired notifications`, e);
     }
   }
 

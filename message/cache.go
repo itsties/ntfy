@@ -38,7 +38,7 @@ const (
 
 	// insertMessageColumns is the number of values insertMessageArgs returns per message, which is
 	// the number of columns in each backend's INSERT statement
-	insertMessageColumns = 29
+	insertMessageColumns = 30
 )
 
 const (
@@ -248,6 +248,7 @@ func insertMessageArgs(m *model.Message) ([]any, error) {
 		m.Countdown,
 		util.SanitizeUTF8(m.Status),
 		metricsStr,
+		m.Expiry,
 	}, nil
 }
 
@@ -723,6 +724,7 @@ func readMessages(rows *sql.Rows) ([]*model.Message, error) {
 func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 	var timestamp, expires, attachmentSize, attachmentExpires, liveUntil, countdown int64
 	var priority int
+	var expiry int64
 	var id, sequenceID, event, topic, msg, title, tagsStr, click, icon, actionsStr, attachmentName, attachmentType, attachmentURL, sender, user, contentType, encoding, progressStr, status, metricsStr string
 	dest := []any{
 		&id,
@@ -752,6 +754,7 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		&countdown,
 		&status,
 		&metricsStr,
+		&expiry,
 	}
 	if err := rows.Scan(append(dest, extra...)...); err != nil {
 		return nil, err
@@ -812,6 +815,7 @@ func readMessage(rows *sql.Rows, extra ...any) (*model.Message, error) {
 		Countdown:   countdown,
 		Status:      status,
 		Metrics:     metrics,
+		Expiry:      expiry,
 		Sender:      senderIP,
 		User:        user,
 		ContentType: contentType,

@@ -38,7 +38,8 @@ const (
 			live_until BIGINT NOT NULL DEFAULT 0,
 			countdown BIGINT NOT NULL DEFAULT 0,
 			status TEXT NOT NULL DEFAULT '',
-			metrics TEXT NOT NULL DEFAULT ''
+			metrics TEXT NOT NULL DEFAULT '',
+			notification_expiry BIGINT NOT NULL DEFAULT 0
 		);
 		CREATE INDEX IF NOT EXISTS idx_message_mid ON message (mid);
 		CREATE INDEX IF NOT EXISTS idx_message_sequence_id ON message (sequence_id);
@@ -89,6 +90,11 @@ const (
 	postgresMigrate19To20AddMetricsQuery = `
 		ALTER TABLE message ADD COLUMN IF NOT EXISTS metrics TEXT NOT NULL DEFAULT '';
 	`
+
+	// 20 -> 21
+	postgresMigrate20To21AddNotificationExpiryQuery = `
+		ALTER TABLE message ADD COLUMN IF NOT EXISTS notification_expiry BIGINT NOT NULL DEFAULT 0;
+	`
 )
 
 var (
@@ -103,5 +109,6 @@ var (
 		{From: 17, To: 18}: schema.Query(postgresMigrate17To18AddProgressQuery),
 		{From: 18, To: 19}: schema.Query(postgresMigrate18To19AddLiveQuery),
 		{From: 19, To: 20}: schema.Query(postgresMigrate19To20AddMetricsQuery),
+		{From: 20, To: 21}: schema.Query(postgresMigrate20To21AddNotificationExpiryQuery),
 	}
 )

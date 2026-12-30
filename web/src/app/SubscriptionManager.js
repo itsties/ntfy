@@ -3,7 +3,7 @@ import notifier from "./Notifier";
 import prefs from "./Prefs";
 import db from "./db";
 import { topicUrl } from "./utils";
-import { messageWithSequenceId } from "./notificationUtils";
+import { messageWithSequenceId, notificationExpired } from "./notificationUtils";
 import { EVENT_MESSAGE, EVENT_MESSAGE_CLEAR, EVENT_MESSAGE_DELETE } from "./events";
 
 export class SubscriptionManager {
@@ -59,6 +59,10 @@ export class SubscriptionManager {
     }
     const priority = notification.priority ?? 3;
     if (priority < (await prefs.minPriority())) {
+      return;
+    }
+    if (notificationExpired(notification)) {
+      await notifier.cancel(subscription, notification); // It may have replaced one that is showing
       return;
     }
     await notifier.notify(subscription, notification);

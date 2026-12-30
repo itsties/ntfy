@@ -107,6 +107,9 @@ func MessageData(m *model.Message) (map[string]string, error) {
 		}
 		data["metrics"] = string(metrics)
 	}
+	if m.Expiry > 0 {
+		data["notification_expiry"] = fmt.Sprintf("%d", m.Expiry)
+	}
 	if m.PollID != "" {
 		data["poll_id"] = m.PollID
 	}

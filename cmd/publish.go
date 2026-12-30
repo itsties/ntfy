@@ -40,6 +40,7 @@ var flagsPublish = append(
 	&cli.StringFlag{Name: "countdown", EnvVars: []string{"NTFY_COUNTDOWN"}, Usage: "show a countdown to a duration (45m) or time (5pm), as a live notification"},
 	&cli.StringFlag{Name: "status", EnvVars: []string{"NTFY_STATUS"}, Usage: "very short text that sums up a live notification, e.g. 'Armed'"},
 	&cli.StringFlag{Name: "metrics", EnvVars: []string{"NTFY_METRICS"}, Usage: "up to three labelled values, e.g. 'Nozzle, 215, °C; Bed, 60, °C'"},
+	&cli.StringFlag{Name: "expiry", EnvVars: []string{"NTFY_EXPIRY"}, Usage: "remove notification after a duration (e.g. 1h), or at a time (e.g. 2026-12-30T14:27:00+01:00)"},
 	&cli.StringFlag{Name: "file", Aliases: []string{"f"}, EnvVars: []string{"NTFY_FILE"}, Usage: "file to upload as an attachment"},
 	&cli.StringFlag{Name: "email", Aliases: []string{"mail", "e"}, EnvVars: []string{"NTFY_EMAIL"}, Usage: "also send to e-mail address"},
 	&cli.StringFlag{Name: "user", Aliases: []string{"u"}, EnvVars: []string{"NTFY_USER"}, Usage: "username[:password] used to auth against the server"},
@@ -115,6 +116,7 @@ func execPublish(c *cli.Context) error {
 	countdown := c.String("countdown")
 	status := c.String("status")
 	metrics := c.String("metrics")
+	expiry := c.String("expiry")
 	file := c.String("file")
 	email := c.String("email")
 	user := c.String("user")
@@ -185,6 +187,9 @@ func execPublish(c *cli.Context) error {
 	}
 	if metrics != "" {
 		options = append(options, client.WithMetrics(metrics))
+	}
+	if expiry != "" {
+		options = append(options, client.WithExpiry(expiry))
 	}
 	if email != "" {
 		options = append(options, client.WithEmail(email))

@@ -36,6 +36,7 @@ type publishMessage struct {
 	Countdown  scalarParam    `json:"countdown"` // Duration or time as a string, or a Unix timestamp as a number
 	Status     string         `json:"status"`
 	Metrics    []model.Metric `json:"metrics"`
+	Expiry     string         `json:"expiry"`
 }
 
 // scalarParam is a parameter that may be a string or a number when publishing as JSON, e.g. a progress of "2/4"

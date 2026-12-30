@@ -122,6 +122,12 @@ func WithMetrics(metrics string) PublishOption {
 	return WithHeader("X-Metrics", metrics)
 }
 
+// WithExpiry removes the notification from the device after a duration, e.g. "1h", or at an ISO 8601 / RFC 3339
+// time with timezone, e.g. "2026-12-30T14:27:00+01:00"
+func WithExpiry(expiry string) PublishOption {
+	return WithHeader("X-Expiry", expiry)
+}
+
 // WithEmail instructs the server to also send the message to the given e-mail address
 func WithEmail(email string) PublishOption {
 	return WithHeader("X-Email", email)

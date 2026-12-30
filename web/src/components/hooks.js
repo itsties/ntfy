@@ -9,6 +9,7 @@ import userManager from "../app/UserManager";
 import connectionManager from "../app/ConnectionManager";
 import poller from "../app/Poller";
 import pruner from "../app/Pruner";
+import notificationExpirer from "../app/NotificationExpirer";
 import session from "../app/Session";
 import accountApi from "../app/AccountApi";
 import versionChecker from "../app/VersionChecker";
@@ -383,6 +384,7 @@ const usePeriodicTokenExtend = () => {
 const startWorkers = () => {
   poller.startWorker();
   pruner.startWorker();
+  notificationExpirer.startWorker();
   accountApi.startWorker();
   versionChecker.startWorker();
 };
@@ -390,6 +392,7 @@ const startWorkers = () => {
 const stopWorkers = () => {
   poller.stopWorker();
   pruner.stopWorker();
+  notificationExpirer.stopWorker();
   accountApi.stopWorker();
   versionChecker.stopWorker();
 };
